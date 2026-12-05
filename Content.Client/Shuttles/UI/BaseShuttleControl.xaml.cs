@@ -47,6 +47,8 @@ public partial class BaseShuttleControl : MapGridControl
     private readonly List<(Vector2 Start, Vector2 End)> _edges = new();
     private readonly Dictionary<Vector2, int> _edgeStarts = new(); // LuaM
     private readonly HashSet<int> _mergedEdges = new(); // LuaM
+    private readonly HashSet<Vector2i> _squareTiles = new(); // LuaM
+    private readonly List<Vector2i> _squareTileList = new(); // LuaM
 
     private Vector2[] _allVertices = Array.Empty<Vector2>();
 
@@ -427,12 +429,149 @@ public partial class BaseShuttleControl : MapGridControl
     }
     // End Mono
 
+// LuaM-start: the cache is built apart from drawing, a pass transforms only what it draws
     protected void DrawGrid(DrawingHandleScreen handle, Matrix3x2 gridToView, Entity<MapGridComponent> grid, Color color, float alpha = 0.01f, bool drawFill = false)
     {
+        var gridData = GetGridDrawData(grid);
+
+        if (drawFill)
+        {
+            TransformGridVertices(gridData, gridToView, 0, gridData.EdgeIndex);
+            DrawGridFillVertices(handle, 0, gridData.EdgeIndex, GetGridFillColor(color, alpha));
+        }
+        else
+        {
+            var edgeCount = gridData.Vertices.Count - gridData.EdgeIndex;
+            TransformGridVertices(gridData, gridToView, gridData.EdgeIndex, edgeCount);
+            handle.DrawPrimitives(DrawPrimitiveTopology.LineList, new Span<Vector2>(_allVertices, 0, edgeCount), color);
+        }
+    }
+
+    protected void DrawGridFilled(DrawingHandleScreen handle, Matrix3x2 gridToView, Entity<MapGridComponent> grid, Color fillColor, Color outlineColor)
+    {
+        var gridData = GetGridDrawData(grid);
+        var total = gridData.Vertices.Count;
+        TransformGridVertices(gridData, gridToView, 0, total);
+
+        DrawGridFillVertices(handle, 0, gridData.EdgeIndex, fillColor);
+        handle.DrawPrimitives(DrawPrimitiveTopology.LineList, new Span<Vector2>(_allVertices, gridData.EdgeIndex, total - gridData.EdgeIndex), outlineColor);
+    }
+
+    protected Color GetGridFillColor(Color color, float alpha)
+    {
+        return Color.ToSrgb(Color.InterpolateBetween(BackingColor, color, alpha)).WithAlpha(1f);
+    }
+
+    private void DrawGridFillVertices(DrawingHandleScreen handle, int start, int count, Color fillColor)
+    {
+        const int batchSize = 3 * 4096;
+        for (var i = 0; i < count; i += batchSize)
+        {
+            handle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, new Span<Vector2>(_allVertices, start + i, Math.Min(batchSize, count - i)), fillColor);
+        }
+    }
+
+    private void TransformGridVertices(GridDrawData gridData, Matrix3x2 gridToView, int start, int count)
+    {
+        Extensions.EnsureLength(ref _allVertices, count);
+        if (count < 1024)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                _allVertices[i] = Vector2.Transform(gridData.Vertices[start + i], gridToView);
+            }
+
+            return;
+        }
+
+        _drawJob.Matrix = gridToView;
+        _drawJob.Vertices = gridData.Vertices;
+        _drawJob.ScaledVertices = _allVertices;
+        _drawJob.Start = start;
+        _parallel.ProcessNow(_drawJob, count);
+    }
+
+    private static bool IsUnitSquare(List<Vector2> vertices)
+    {
+        if (vertices.Count != 4)
+            return false;
+
+        var mask = 0;
+        foreach (var v in vertices)
+        {
+            if (v.X != 0f && v.X != 1f || v.Y != 0f && v.Y != 1f)
+                return false;
+
+            mask |= 1 << ((int) v.X + (int) v.Y * 2);
+        }
+
+        return mask == 0b1111;
+    }
+
+    private void MergeSquareTiles(Entity<MapGridComponent> grid, List<Vector2> vertices)
+    {
+        _squareTileList.Clear();
+        _squareTileList.AddRange(_squareTiles);
+        _squareTileList.Sort((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X));
+
+        foreach (var start in _squareTileList)
+        {
+            if (!_squareTiles.Contains(start))
+                continue;
+
+            var width = 1;
+            while (_squareTiles.Contains(start + new Vector2i(width, 0)))
+            {
+                width++;
+            }
+
+            var height = 1;
+            while (true)
+            {
+                var full = true;
+                for (var x = 0; x < width; x++)
+                {
+                    if (_squareTiles.Contains(start + new Vector2i(x, height)))
+                        continue;
+
+                    full = false;
+                    break;
+                }
+
+                if (!full)
+                    break;
+
+                height++;
+            }
+
+            for (var y = 0; y < height; y++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    _squareTiles.Remove(start + new Vector2i(x, y));
+                }
+            }
+
+            var bl = Maps.TileToVector(grid, start);
+            var tr = Maps.TileToVector(grid, start + new Vector2i(width, height));
+            var br = new Vector2(tr.X, bl.Y);
+            var tl = new Vector2(bl.X, tr.Y);
+            vertices.Add(bl);
+            vertices.Add(br);
+            vertices.Add(tr);
+            vertices.Add(bl);
+            vertices.Add(tr);
+            vertices.Add(tl);
+        }
+
+        _squareTiles.Clear();
+    }
+
+    protected GridDrawData GetGridDrawData(Entity<MapGridComponent> grid)
+    {
         var rator = Maps.GetAllTiles(grid.Owner, grid.Comp);
-        var minimapScale = MinimapScale;
-        var midpoint = MidPointVector; // LuaM: new Vector2(MidPoint, MidPoint) > MidPointVector, the radar can be non-square now
         var tileSize = grid.Comp.TileSize;
+// LuaM-end
 
         // Check if we even have data
         // TODO: Need to prune old grid-data if we don't draw it.
@@ -456,20 +595,29 @@ public partial class BaseShuttleControl : MapGridControl
                 _gridTileList[index] = def;
                 _gridDirEdges[index] = new (Vector2 Start, Vector2 End)?[4];
 
+// LuaM-start: square tiles are merged into rectangles after the loop
+                if (IsUnitSquare(def.Vertices))
+                {
+                    _squareTiles.Add(index);
+                }
+                else
+                {
                 // since our shape has to be convex, just draw it by taking our first vertex as origin
                 var bl = Maps.TileToVector(grid, index);
                 var origin = bl + def.Vertices[0] * tileSize;
-                var prev = bl + def.Vertices[1] * tileSize;
+                var prevVert = bl + def.Vertices[1] * tileSize; // LuaM: prev > prevVert
                 for (var i = 2; i < def.Vertices.Count; i++)
                 {
                     var vert = bl + def.Vertices[i] * tileSize;
                     gridData.Vertices.Add(origin);
-                    gridData.Vertices.Add(prev);
+                    gridData.Vertices.Add(prevVert);
                     gridData.Vertices.Add(vert);
-                    prev = vert;
+                    prevVert = vert;
                 }
+                }
+// LuaM-end
 
-                prev = def.Vertices[^1];
+                var prev = def.Vertices[^1]; // LuaM: var
                 for (var i = 0; i < def.Vertices.Count; i++)
                 {
                     var vert = def.Vertices[i];
@@ -495,6 +643,7 @@ public partial class BaseShuttleControl : MapGridControl
                 }
             }
 
+            MergeSquareTiles(grid, gridData.Vertices); // LuaM
             gridData.EdgeIndex = gridData.Vertices.Count;
             _edges.Clear();
 
@@ -652,36 +801,7 @@ public partial class BaseShuttleControl : MapGridControl
             gridData.LastBuild = grid.Comp.LastTileModifiedTick;
         }
 
-        var totalData = gridData.Vertices.Count;
-        var triCount = gridData.EdgeIndex;
-        var edgeCount = totalData - gridData.EdgeIndex;
-        Extensions.EnsureLength(ref _allVertices, totalData);
-
-        _drawJob.MidPoint = midpoint;
-        _drawJob.Matrix = gridToView;
-        _drawJob.MinimapScale = minimapScale;
-        _drawJob.Vertices = gridData.Vertices;
-        _drawJob.ScaledVertices = _allVertices;
-
-        _parallel.ProcessNow(_drawJob, totalData);
-
-        if (drawFill)
-        {
-            const float BatchSize = 3f * 4096;
-            var fillColor = Color.ToSrgb(Color.InterpolateBetween(BackingColor, color, alpha)).WithAlpha(1f);
-
-            for (var i = 0; i < Math.Ceiling(triCount / BatchSize); i++)
-            {
-                var start = (int)(i * BatchSize);
-                var end = (int)Math.Min(triCount, start + BatchSize);
-                var count = end - start;
-                handle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, new Span<Vector2>(_allVertices, start, count), fillColor);
-            }
-        }
-        else
-        {
-            handle.DrawPrimitives(DrawPrimitiveTopology.LineList, new Span<Vector2>(_allVertices, gridData.EdgeIndex, edgeCount), color);
-        }
+        return gridData; // LuaM
     }
 
     private static int GetDirIndex(Vector2i dir)
@@ -695,18 +815,17 @@ public partial class BaseShuttleControl : MapGridControl
 
     private record struct GridDrawJob : IParallelRobustJob
     {
-        public int BatchSize => 64;
+        public int BatchSize => 256; // LuaM: 64 > 256
 
-        public float MinimapScale;
-        public Vector2 MidPoint;
         public Matrix3x2 Matrix;
 
         public List<Vector2> Vertices;
         public Vector2[] ScaledVertices;
+        public int Start; // LuaM
 
         public void Execute(int index)
         {
-            ScaledVertices[index] = Vector2.Transform(Vertices[index], Matrix);
+            ScaledVertices[index] = Vector2.Transform(Vertices[Start + index], Matrix); // LuaM: Start
         }
     }
 }

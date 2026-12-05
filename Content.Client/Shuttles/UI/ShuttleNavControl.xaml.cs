@@ -618,20 +618,8 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
         _mapManager.FindGridsIntersecting(xform.MapID, new Box2(mapPos.Position - MaxRadarRangeVector, mapPos.Position + MaxRadarRangeVector), ref _grids, approx: true, includeMap: false);
         AddAlwaysVisibleGrids(xform.MapID); // LuaM
 
-        // Draw our grid's fill.
         var ourGridId = xform.GridUid;
-        if (EntManager.TryGetComponent<MapGridComponent>(ourGridId, out var ourGrid) &&
-            fixturesQuery.HasComponent(ourGridId.Value))
-        {
-            var ourGridToWorld = _transform.GetWorldMatrix(ourGridId.Value);
-            var ourGridToShuttle = Matrix3x2.Multiply(ourGridToWorld, worldToShuttle);
-            var ourGridToView = ourGridToShuttle * shuttleToView;
-            var color = _shuttles.GetIFFColor(ourGridId.Value, self: true);
-
-            DrawGrid(handle, ourGridToView, (ourGridId.Value, ourGrid), color, 0.01f, true);
-        }
-
-        DrawGrids(_grids, handle, (ourGrid != null && ourGridId.HasValue) ? (ourGridId.Value, ourGrid) : null, true);
+        EntManager.TryGetComponent<MapGridComponent>(ourGridId, out var ourGrid); // LuaM: fill passes are merged into the outline passes
 
         DrawCircles(handle);
 
@@ -667,7 +655,7 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
             var ourGridToView = ourGridToShuttle * shuttleToView;
             var color = _shuttles.GetIFFColor(ourGridId.Value, self: true); // This is such a waste running all of these again...
 
-            DrawGrid(handle, ourGridToView, (ourGridId.Value, ourGrid), color);
+            DrawGridFilled(handle, ourGridToView, (ourGridId.Value, ourGrid), GetGridFillColor(color, 0.01f), color); // LuaM: fill and outline in one pass
             DrawDocks(handle, ourGridId.Value, ourGridToView);
         }
 
@@ -687,7 +675,8 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
         _visibleGridsSet.Clear();
         _radarMenuTargets.Clear(); // LuaM
 
-        DrawGrids(_grids, handle, (ourGrid != null && ourGridId.HasValue) ? (ourGridId.Value, ourGrid) : null, false);
+        DrawGrids(_grids, handle, (ourGrid != null && ourGridId.HasValue) ? (ourGridId.Value, ourGrid) : null); // LuaM: one pass
+        DrawConsoleMarker(handle, worldToView); // LuaM: drawn once, it used to be drawn for every grid
 
         // LuaM: map target drawing kept from Lua fork
         // Frontier: draw target
@@ -770,13 +759,12 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
         // End Frontier: draw target
 
         #region Mono
-        // Draw radar line
-        // First, figure out which angle to draw.
-        var updateRatio = _updateAccumulator / RadarUpdateInterval;
-
-        Angle angle = updateRatio * Math.Tau;
-        var origin = ScalePosition(-new Vector2(Offset.X, -Offset.Y));
-        handle.DrawLine(origin, origin + angle.ToVec() * ScaledMinimapRadius * 1.42f, Color.Red.WithAlpha(0.1f));
+// LuaM-commented-start: RadarUpdateInterval is 0, the sweep line was 0 / 0
+//        var updateRatio = _updateAccumulator / RadarUpdateInterval;
+//        Angle angle = updateRatio * Math.Tau;
+//        var origin = ScalePosition(-new Vector2(Offset.X, -Offset.Y));
+//        handle.DrawLine(origin, origin + angle.ToVec() * ScaledMinimapRadius * 1.42f, Color.Red.WithAlpha(0.1f));
+// LuaM-commented-end
 
         // Get blips
         var rawBlips = _blips.GetCurrentBlips();
@@ -880,7 +868,7 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
         }
     }
 
-    private void DrawGrids(List<Entity<MapGridComponent>> _grids, DrawingHandleScreen handle, Entity<MapGridComponent>? ourGrid, bool renderFill)
+    private void DrawGrids(List<Entity<MapGridComponent>> _grids, DrawingHandleScreen handle, Entity<MapGridComponent>? ourGrid) // LuaM: renderFill pass removed
     {
         var xformQuery = EntManager.GetEntityQuery<TransformComponent>();
         var fixturesQuery = EntManager.GetEntityQuery<FixturesComponent>();
@@ -906,39 +894,7 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
 
         foreach (var grid in _grids)
         {
-            if (renderFill)
-            {
-// LuaM-start: grids off the screen aren't filled (this pass used to build and draw every grid in radar range)
-                var curGridToWorld = _transform.GetWorldMatrix(grid.Owner);
-                if (!curGridToWorld.TransformBox(grid.Comp.LocalAABB).Intersects(viewAABB))
-                    continue;
-// LuaM-end
-
-                var detectionLevel = _consoleEntity == null ? DetectionLevel.Detected : GetGridDetected(grid.Owner);
-                var blipOnly = detectionLevel != DetectionLevel.Detected; // don't show outline outside of detection radius even if IFF on
-
-//                var curGridToWorld = _transform.GetWorldMatrix(grid.Owner); // Commented by LuaM: moved up
-                var curGridToView = curGridToWorld * worldToView;
-
-                var gridBody = bodyQuery.GetComponent(grid.Owner);
-                EntManager.TryGetComponent<IFFComponent>(grid.Owner, out var iff);
-
-                if (!_shuttles.CanDraw(grid.Owner, gridBody, iff))
-                    continue;
-                if (grid.Owner != ourGrid?.Owner && _stealthField.IsHiddenFromLocalPlayer(grid.Owner, radarPos)) // LuaM
-                    continue;
-                var hideLabel = iff != null && (iff.Flags & IFFFlags.HideLabel) != 0x0
-                    && !_friendlyIff.IsFriendlyToLocalPlayer(grid.Owner); // LuaM: own faction sees through IFF off
-                var hideColor = hideLabel && iff != null && (iff.Flags & IFFFlags.AlwaysShowColor) == 0x0;
-                var labelColor = hideColor ? blipOnly ? Color.Orange : Color.White : _shuttles.GetIFFColor(grid, self: false, iff);
-
-                if (!blipOnly)
-                {
-                    DrawGrid(handle, curGridToView, grid, labelColor, 0.01f, true);
-                }
-            }
-            else
-            {
+            { // LuaM: former else branch of the removed renderFill pass
                 var gUid = grid.Owner;
                 if (ourGrid != null && gUid == ourGrid.Value.Owner || !fixturesQuery.HasComponent(gUid))
                     continue;
@@ -1069,13 +1025,7 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
                         // The UI position of the bottom-left corner of the label, relative to the UI center of the radar, when the label is right-aligned.
                         var labelPosition = uiPosition + new Vector2(-labelDimensions.X - blipSize, -labelDimensions.Y * 0.5f) - uiCenter;
 
-                        // The bounds corners of the label, relative to labelPosition.
-                        var labelCorners = new Vector2[] {
-                        labelPosition,
-                        labelPosition + new Vector2(labelDimensions.X, 0),
-                        labelPosition + new Vector2(0, labelDimensions.Y),
-                        labelPosition + labelDimensions
-                    };
+//                        var labelCorners = new Vector2[] { ... }; // Commented by LuaM: unused allocation
 
                         // The radius and squared radius of the radar, in virtual pixels.
                         var radius = Width * 0.5f;
@@ -1105,9 +1055,8 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
                         if (!hideLabel && EntManager.TryGetComponent(gUid, out Shared._Mono.Company.CompanyComponent? companyComp) &&
                             !string.IsNullOrEmpty(companyComp.CompanyName))
                         {
-                            var prototypeManager = IoCManager.Resolve<IPrototypeManager>();
                             CompanyPrototype? prototype = null;
-                            if (prototypeManager.TryIndex(companyComp.CompanyName, out prototype) && prototype != null)
+                            if (PrototypeManager.TryIndex(companyComp.CompanyName, out prototype) && prototype != null) // LuaM: PrototypeManager field
                             {
                                 displayColor = prototype.Color;
                             }
@@ -1166,25 +1115,53 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
                 // Mono
                 if (!blipOnly)
                 {
-                    DrawGrid(handle, curGridToView, grid, labelColor);
-                    DrawDocks(handle, gUid, curGridToView);
-                }
-            }
+// LuaM-start: one pass for fill and outline, tiny grids are a dot
+                    var screenSize = MathF.Max(gridAABB.Width, gridAABB.Height) * MinimapScale;
+                    if (screenSize < GridDotThreshold * UIScale)
+                    {
+                        DrawGridDot(handle, Vector2.Transform(gridBody.LocalCenter, curGridToView), labelColor);
+                        continue;
+                    }
 
-            // If we've set the controlling console, and it's on a different grid
-            // to the shuttle itself, then draw an additional marker to help the
-            // player determine where they are relative to the shuttle.
-            if (_consoleEntity != null && xformQuery.TryGetComponent(_consoleEntity, out var consoleXform))
-            {
-                if (consoleXform.ParentUid != _coordinates!.Value.EntityId)
-                {
-                    var consolePositionWorld = _transform.GetWorldPosition((EntityUid)_consoleEntity);
-                    var p = Vector2.Transform(consolePositionWorld, worldToView);
-                    handle.DrawCircle(p, 5, Color.ToSrgb(Color.Cyan), true);
+                    DrawGridFilled(handle, curGridToView, grid, GetGridFillColor(labelColor, 0.01f), labelColor);
+// LuaM-end
+                    DrawDocks(handle, gUid, curGridToView);
                 }
             }
         }
     }
+
+// LuaM-start
+    private const float GridDotThreshold = 6f;
+    private readonly Vector2[] _dotBuffer = new Vector2[8];
+
+    private void DrawGridDot(DrawingHandleScreen handle, Vector2 position, Color color)
+    {
+        var radius = 2.5f * UIScale;
+        for (var i = 0; i < _dotBuffer.Length; i++)
+        {
+            var angle = i * MathF.Tau / _dotBuffer.Length;
+            _dotBuffer[i] = position + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
+        }
+
+        handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, _dotBuffer, color);
+    }
+
+    private void DrawConsoleMarker(DrawingHandleScreen handle, Matrix3x2 worldToView)
+    {
+        // If we've set the controlling console, and it's on a different grid
+        // to the shuttle itself, then draw an additional marker to help the
+        // player determine where they are relative to the shuttle.
+        if (_consoleEntity is not { } console
+            || _coordinates is not { } coordinates
+            || !EntManager.TryGetComponent<TransformComponent>(console, out var consoleXform)
+            || consoleXform.ParentUid == coordinates.EntityId)
+            return;
+
+        var p = Vector2.Transform(_transform.GetWorldPosition(console), worldToView);
+        handle.DrawCircle(p, 5, Color.ToSrgb(Color.Cyan), true);
+    }
+// LuaM-end
 
     protected DetectionLevel GetGridDetected(EntityUid grid)
     {
@@ -1203,6 +1180,14 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
         return (top - offset, left - offset, offset);
     }
 
+// LuaM-start
+    private readonly Vector2[] _blipQuad = new Vector2[4];
+    private readonly Vector2[] _blipTriangle = new Vector2[3];
+    private readonly Vector2[] _blipCircle = new Vector2[13];
+    private readonly Vector2[] _blipStar = new Vector2[10];
+    private readonly Vector2[] _blipHexagon = new Vector2[6];
+// LuaM-end
+
     private void DrawBlipShape(DrawingHandleScreen handle, Vector2 position, Box2Rotated bounds, Color color, RadarBlipShape shape)
     {
         switch (shape)
@@ -1211,22 +1196,18 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
                 DrawCircle(handle, position, bounds, color);
                 break;
             case RadarBlipShape.Square:
-                var boxPoints = new Vector2[]
-                {
-                    position + bounds.TopLeft,
-                    position + bounds.TopRight,
-                    position + bounds.BottomRight,
-                    position + bounds.BottomLeft
-                };
+                var boxPoints = _blipQuad; // LuaM: reused buffer
+                boxPoints[0] = position + bounds.TopLeft;
+                boxPoints[1] = position + bounds.TopRight;
+                boxPoints[2] = position + bounds.BottomRight;
+                boxPoints[3] = position + bounds.BottomLeft;
                 handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, boxPoints, color);
                 break;
             case RadarBlipShape.Triangle:
-                var points = new Vector2[]
-                {
-                    position + bounds.Origin + bounds.Rotation.RotateVec((bounds.TopLeft + bounds.TopRight) * 0.5f - bounds.Origin),
-                    position + bounds.BottomLeft,
-                    position + bounds.BottomRight
-                };
+                var points = _blipTriangle; // LuaM: reused buffer
+                points[0] = position + bounds.Origin + bounds.Rotation.RotateVec((bounds.TopLeft + bounds.TopRight) * 0.5f - bounds.Origin);
+                points[1] = position + bounds.BottomLeft;
+                points[2] = position + bounds.BottomRight;
                 handle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, points, color);
                 break;
             case RadarBlipShape.Star:
@@ -1234,13 +1215,11 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
                 break;
             case RadarBlipShape.Diamond:
                 var size = GetSize(bounds);
-                var diamondPoints = new Vector2[]
-                {
-                    position + size.Offset + size.Top,
-                    position + size.Offset + size.Left,
-                    position + size.Offset - size.Top,
-                    position + size.Offset - size.Left
-                };
+                var diamondPoints = _blipQuad; // LuaM: reused buffer
+                diamondPoints[0] = position + size.Offset + size.Top;
+                diamondPoints[1] = position + size.Offset + size.Left;
+                diamondPoints[2] = position + size.Offset - size.Top;
+                diamondPoints[3] = position + size.Offset - size.Left;
                 handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, diamondPoints, color);
                 break;
             case RadarBlipShape.Hexagon:
@@ -1254,8 +1233,8 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
 
     private void DrawCircle(DrawingHandleScreen handle, Vector2 position, Box2Rotated bounds, Color color)
     {
-        const int segments = 64;
-        var buffer = new Vector2[segments + 1];
+        const int segments = 12; // LuaM: 64 > 12
+        var buffer = _blipCircle; // LuaM: reused buffer
         var size = GetSize(bounds);
         var offsetPos = position + size.Offset;
 
@@ -1274,7 +1253,7 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
     {
         const int points = 5;
         const float innerRatio = 0.4f;
-        var vertices = new Vector2[points * 2];
+        var vertices = _blipStar; // LuaM: reused buffer
         var size = GetSize(bounds);
         var offsetPos = position + size.Offset;
 
@@ -1290,7 +1269,7 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
 
     private void DrawHexagon(DrawingHandleScreen handle, Vector2 position, Box2Rotated bounds, Color color)
     {
-        var vertices = new Vector2[6];
+        var vertices = _blipHexagon; // LuaM: reused buffer
         var size = GetSize(bounds);
         var offsetPos = position + size.Offset;
 
@@ -1308,13 +1287,11 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
         var size = GetSize(bounds);
         var offsetPos = position + size.Offset;
 
-        var vertices = new Vector2[]
-        {
-            offsetPos - size.Top,                    // Tip
-            offsetPos + size.Left + size.Top * 0.5f, // Left wing
-            offsetPos + size.Top,                    // Bottom
-            offsetPos - size.Left + size.Top * 0.5f  // Right wing
-        };
+        var vertices = _blipQuad; // LuaM: reused buffer
+        vertices[0] = offsetPos - size.Top;                    // Tip
+        vertices[1] = offsetPos + size.Left + size.Top * 0.5f; // Left wing
+        vertices[2] = offsetPos + size.Top;                    // Bottom
+        vertices[3] = offsetPos - size.Left + size.Top * 0.5f; // Right wing
 
         handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, vertices, color);
     }
@@ -1449,16 +1426,17 @@ public partial class ShuttleNavControl : BaseShuttleControl // Mono
             var verticies = chain.Vertices;
 
             var center = _transform.WithEntityId(xform.Coordinates, xform.GridUid.Value).Position;
+            var parentMatrix = _transform.GetWorldMatrix(parentXform); // LuaM: once per shield
 
             for (int i = 1; i < count; i++)
             {
                 var v1 = Vector2.Add(center, verticies[i - 1]);
-                v1 = Vector2.Transform(v1, _transform.GetWorldMatrix(parentXform)); // transform to world matrix
+                v1 = Vector2.Transform(v1, parentMatrix); // transform to world matrix // LuaM: parentMatrix
                 v1 = Vector2.Transform(v1, matrix); // get back to local matrix for drawing
                 v1.Y = -v1.Y;
                 v1 = ScalePosition(v1);
                 var v2 = Vector2.Add(center, verticies[i]);
-                v2 = Vector2.Transform(v2, _transform.GetWorldMatrix(parentXform));
+                v2 = Vector2.Transform(v2, parentMatrix); // LuaM: parentMatrix
                 v2 = Vector2.Transform(v2, matrix);
                 v2.Y = -v2.Y;
                 v2 = ScalePosition(v2);
