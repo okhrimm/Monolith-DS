@@ -1,0 +1,42 @@
+{
+    "version": 1,
+    "license": "CC-BY-NC-SA-3.0",
+    "copyright": "made by okhrimm(discord) for SS14 Server Dead Space. Do not reuse",
+    "size": {
+        "x": 32,
+        "y": 32
+    },
+    "states": [
+        {
+            "name": "icon"
+        },
+        {
+            "name": "equipped-FEET",
+            "directions": 4
+        },
+        {
+            "name": "equipped-FEET-hydrakin",
+            "directions": 4
+        },
+        {
+            "name": "equipped-FEET-reptilian",
+            "directions": 4
+        },
+        {
+            "name": "equipped-FEET-avali",
+            "directions": 4
+        },
+        {
+            "name": "equipped-FEET-vulpkanin",
+            "directions": 4
+        },
+        {
+            "name": "equipped-FEET-harpy",
+            "directions": 4
+        },
+        {
+            "name": "equipped-FEET-vox",
+            "directions": 4
+        }
+    ]
+}

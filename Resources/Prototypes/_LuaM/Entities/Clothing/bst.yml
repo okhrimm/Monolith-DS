@@ -1,0 +1,154 @@
+- type: entity
+  parent: ClothingOuterHardsuitSyndieElite
+  id: bstSuitElite
+  suffix: BST
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/OuterClothing/Hardsuits/bst_elite.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/OuterClothing/Hardsuits/bst_elite.rsi
+  - type: ToggleableClothing
+    requiredSlot: outerclothing
+    blockUnequipWhenAttached: false
+    replaceCurrentClothing: true
+    clothingPrototypes:
+      head: bstSuitEliteHelmet
+      helmetcover: ClothingHeadHelmetCoverBlock
+      helmetattachment: ClothingHeadHelmetAttachmentBlock
+
+- type: entity
+  parent: ClothingHeadHelmetHardsuitSyndieElite
+  id: bstSuitEliteHelmet
+  suffix: BST
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/Head/Hardsuits/bst_elite_helmet.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/Head/Hardsuits/bst_elite_helmet.rsi
+  - type: PointLight # LuaM: white instead of red from the original
+    radius: 5
+    color: "#FFFFFF"
+
+- type: entity
+  parent: ClothingHeadHelmetHardsuitNfsdExperimental
+  id: bstSuitShieldHelmet
+  suffix: BST
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/Head/Hardsuits/bst_shield_helmet.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/Head/Hardsuits/bst_shield_helmet.rsi
+
+- type: entity
+  parent: ClothingOuterHardsuitNfsdExperimental
+  id: bstSuitShield
+  suffix: BST
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/OuterClothing/Hardsuits/bst_shield.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/OuterClothing/Hardsuits/bst_shield.rsi
+  - type: ToggleableClothing
+    requiredSlot: outerclothing
+    blockUnequipWhenAttached: false
+    replaceCurrentClothing: true
+    clothingPrototypes:
+      head: bstSuitShieldHelmet
+      helmetcover: ClothingHeadHelmetCoverBlock
+      helmetattachment: ClothingHeadHelmetAttachmentBlock
+  - type: PersonalShield
+    visuals:
+      fillLevel: 0.2
+      hexDensity: 6
+      pixelGrid: 192
+      color: "#E3E9E7"
+      scale: 2.6
+    shield:
+      maxCharge: 500
+      regenRate: 5
+      spinupTime: 2.5
+      breakCooldown: 20
+      powerDraw: 0.5
+      blockModifier:
+        coefficients:
+          Piercing: 0.5
+          Heat: 1.5
+          Radiation: 2.5
+          Shock: 2.5
+
+- type: entity
+  parent: ClothingNeckBase
+  id: bstCloak
+  name: reinforced cutthroat's mantle
+  description: A heavy dark cloak with a fur collar.
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/Neck/bst_cloak.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/Neck/bst_cloak.rsi
+
+- type: entity
+  parent: ClothingShoesBootsSalvage
+  id: bstBoots
+  name: hunter's leather boots
+  description: Sturdy brown boots.
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/Shoes/bst_boots.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/Shoes/bst_boots.rsi
+
+- type: entity
+  parent: ClothingBeltWebbingsNormalBlack
+  id: bstWebbing
+  name: practical cutthroat's pouch
+  description: A combat chest rig made of brown leather.
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/Belt/bst_webbing.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/Belt/bst_webbing.rsi
+
+- type: entity
+  parent: ClothingBeltWebbingsBigBlack
+  id: bstWebbingLarge
+  name: cutthroat's leather belt
+  description: An enlarged chest rig made of brown leather.
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/Belt/bst_webbing_large.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/Belt/bst_webbing_large.rsi
+
+- type: entity
+  parent: ClothingHeadHatFedoraGrey
+  id: bstHat
+  name: cutthroat's hat
+  description: A dark hat with a wide brim.
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/Head/Hats/bst_hat.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/Head/Hats/bst_hat.rsi
+
+- type: entity
+  parent: ClothingUniformBase
+  id: bstUniform
+  name: hunter's uniform
+  description: A dark uniform with a light belt.
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/Uniforms/Jumpsuit/bst_uniform.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/Uniforms/Jumpsuit/bst_uniform.rsi
+
+- type: entity
+  parent: ClothingMaskSterile
+  id: bstMask
+  name: dark mask
+  description: A dark mask covering the lower face.
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/Mask/bst_mask.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/Mask/bst_mask.rsi

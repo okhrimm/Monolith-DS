@@ -1,0 +1,42 @@
+{
+    "version": 1,
+    "license": "CC-BY-NC-SA-3.0",
+    "copyright": "made by okhrimm(discord) for SS14 Server Dead Space. Do not reuse",
+    "size": {
+        "x": 32,
+        "y": 32
+    },
+    "states": [
+        {
+            "name": "icon"
+        },
+        {
+            "name": "equipped-BELT",
+            "directions": 4
+        },
+        {
+            "name": "equipped-BELT-hydrakin",
+            "directions": 4
+        },
+        {
+            "name": "equipped-BELT-reptilian",
+            "directions": 4
+        },
+        {
+            "name": "equipped-BELT-avali",
+            "directions": 4
+        },
+        {
+            "name": "equipped-BELT-vulpkanin",
+            "directions": 4
+        },
+        {
+            "name": "equipped-BELT-harpy",
+            "directions": 4
+        },
+        {
+            "name": "equipped-BELT-vox",
+            "directions": 4
+        }
+    ]
+}

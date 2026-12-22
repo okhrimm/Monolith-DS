@@ -1,0 +1,31 @@
+# LuaM - test copy of the syndicate elite hardsuit with new sprites
+- type: entity
+  parent: ClothingOuterHardsuitSyndieElite
+  id: testelite
+  suffix: TestElite
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/OuterClothing/Hardsuits/testelite.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/OuterClothing/Hardsuits/testelite.rsi
+  - type: ToggleableClothing
+    requiredSlot: outerclothing
+    blockUnequipWhenAttached: false
+    replaceCurrentClothing: true
+    clothingPrototypes:
+      head: testelitehelmet
+      helmetcover: ClothingHeadHelmetCoverBlock
+      helmetattachment: ClothingHeadHelmetAttachmentBlock
+
+- type: entity
+  parent: ClothingHeadHelmetHardsuitSyndieElite
+  id: testelitehelmet
+  suffix: TestElite
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/Head/Hardsuits/testelite_helmet.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/Head/Hardsuits/testelite_helmet.rsi
+  - type: PointLight # LuaM: white instead of red from the original
+    radius: 5
+    color: "#FFFFFF"

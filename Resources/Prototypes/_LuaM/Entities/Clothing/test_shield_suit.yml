@@ -1,0 +1,47 @@
+# LuaM - test hardsuit: copy of the TSFMC M92-X (shield) with testskaf sprites
+- type: entity
+  parent: ClothingHeadHelmetHardsuitNfsdExperimental
+  id: testskafshieldhelmet
+  suffix: TestShield
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/Head/Hardsuits/testskaf_helmet.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/Head/Hardsuits/testskaf_helmet.rsi
+
+- type: entity
+  parent: ClothingOuterHardsuitNfsdExperimental
+  id: testskafshield
+  suffix: TestShield
+  components:
+  - type: Sprite
+    sprite: _LuaM/Clothing/OuterClothing/Hardsuits/testskaf.rsi
+  - type: Clothing
+    sprite: _LuaM/Clothing/OuterClothing/Hardsuits/testskaf.rsi
+  - type: ToggleableClothing
+    requiredSlot: outerclothing
+    blockUnequipWhenAttached: false
+    replaceCurrentClothing: true
+    clothingPrototypes:
+      head: testskafshieldhelmet
+      helmetcover: ClothingHeadHelmetCoverBlock
+      helmetattachment: ClothingHeadHelmetAttachmentBlock
+  - type: PersonalShield
+    visuals:
+      fillLevel: 0.2
+      hexDensity: 6
+      pixelGrid: 192
+      color: "#E3E9E7"
+      scale: 2.6
+    shield:
+      maxCharge: 500
+      regenRate: 5
+      spinupTime: 2.5
+      breakCooldown: 20
+      powerDraw: 0.5
+      blockModifier:
+        coefficients:
+          Piercing: 0.5
+          Heat: 1.5
+          Radiation: 2.5
+          Shock: 2.5

@@ -1,0 +1,42 @@
+{
+    "version": 1,
+    "license": "CC-BY-NC-SA-3.0",
+    "copyright": "made by okhrimm(discord) for SS14 Server Dead Space. Do not reuse",
+    "size": {
+        "x": 32,
+        "y": 32
+    },
+    "states": [
+        {
+            "name": "icon"
+        },
+        {
+            "name": "equipped-HELMET",
+            "directions": 4
+        },
+        {
+            "name": "equipped-HELMET-hydrakin",
+            "directions": 4
+        },
+        {
+            "name": "equipped-HELMET-reptilian",
+            "directions": 4
+        },
+        {
+            "name": "equipped-HELMET-avali",
+            "directions": 4
+        },
+        {
+            "name": "equipped-HELMET-vulpkanin",
+            "directions": 4
+        },
+        {
+            "name": "equipped-HELMET-harpy",
+            "directions": 4
+        },
+        {
+            "name": "equipped-HELMET-vox",
+            "directions": 4
+        }
+    ]
+}
